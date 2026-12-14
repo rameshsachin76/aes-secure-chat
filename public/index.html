@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AES Secure Chat</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: sans-serif; padding: 10px; background: #f0f0f0; }
+    #messages { list-style-type: none; margin: 0; padding: 0; height: 300px; overflow-y: scroll; background: white; border: 1px solid #ddd; margin-bottom: 10px; }
+    #messages li { padding: 8px; border-bottom: 1px solid #eee; }
+    input { width: 100%; padding: 10px; margin-bottom: 5px; box-sizing: border-box; }
+    button { width: 100%; padding: 10px; background: #007bff; color: white; border: none; }
+  </style>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+</head>
+<body>
+
+  <h3>AES Secure Chat</h3>
+  
+  <input id="secretKey" type="password" placeholder="Enter Shared Secret Key (Required)" />
+  
+  <ul id="messages"></ul>
+  
+  <form id="form" action="">
+    <input id="input" autocomplete="off" placeholder="Type a message..." />
+    <button>Send Encrypted</button>
+  </form>
+
+  <script>
+    var socket = io();
+    var form = document.getElementById('form');
+    var input = document.getElementById('input');
+    var secretKeyInput = document.getElementById('secretKey');
+    var messages = document.getElementById('messages');
+
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      if (input.value && secretKeyInput.value) {
+        var encrypted = CryptoJS.AES.encrypt(input.value, secretKeyInput.value).toString();
+        socket.emit('chat message', encrypted);
+        input.value = '';
+      } else {
+        alert("Please enter a message and a Secret Key!");
+      }
+    });
+
+    socket.on('chat message', function(encryptedMsg) {
+      var item = document.createElement('li');
+      
+      try {
+        var bytes = CryptoJS.AES.decrypt(encryptedMsg, secretKeyInput.value);
+        var originalText = bytes.toString(CryptoJS.enc.Utf8);
+
+        if (originalText) {
+          item.textContent = originalText;
+          item.style.color = "black";
+        } else {
+          item.textContent = "[Cannot Decrypt - Wrong Key]";
+          item.style.color = "red";
+        }
+      } catch (e) {
+        item.textContent = "[Decryption Error]";
+        item.style.color = "red";
+      }
+
+      messages.appendChild(item);
+      window.scrollTo(0, document.body.scrollHeight);
+    });
+  </script>
+</body>
+</html>
